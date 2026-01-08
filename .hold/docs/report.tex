@@ -1,0 +1,689 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc, backgrounds}
+\usepackage{booktabs}
+\usepackage{tabularx}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{AI-Assisted Graceful Degradation in Microservices\\
+{\footnotesize CMPE-273 - Enterprise Distributed Systems}
+\thanks{Instructor: Rakesh Ranjan, Adjunct Professor, San Jos\'e State University.}
+}
+
+\author{
+\IEEEauthorblockN{Jahnavi Chenna}
+\IEEEauthorblockA{\textit{Department of Software Engineering} \\
+\textit{San Jos\'e State University}\\
+San Jos\'e, CA, USA \\
+jahnavi.chenna@sjsu.edu}
+\and
+\IEEEauthorblockN{Nikhil Hiro Ghind}
+\IEEEauthorblockA{\textit{Department of Software Engineering} \\
+\textit{San Jos\'e State University}\\
+San Jos\'e, CA, USA \\
+nikhilhiro.ghind@sjsu.edu}
+\and
+\IEEEauthorblockN{Richie Nguyen}
+\IEEEauthorblockA{\textit{Department of Software Engineering} \\
+\textit{San Jos\'e State University}\\
+San Jos\'e, CA, USA \\
+richie.nguyen@sjsu.edu}
+\and
+\IEEEauthorblockN{Cameron Ghaemmaghami}
+\IEEEauthorblockA{\textit{Department of Software Engineering} \\
+\textit{San Jos\'e State University}\\
+San Jos\'e, CA, USA \\
+cameron.ghaemmaghami@sjsu.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+A single slow microservice can take down a whole application. We built
+a five-service e-commerce stack that stays useful when parts of it
+fail. The gateway trips circuit breakers and switches to cached or
+queued responses. A shared degradation level in Redis tells every
+service how much load to shed. On top of all this sits an AI control
+agent: every fifteen seconds it reads Prometheus metrics, asks a Groq
+Llama model for a scaling plan, validates the plan against a strict
+schema, and applies it through the Kubernetes API. If the model fails
+twice in a row, a deterministic rules engine takes over until it
+recovers. A React dashboard shows breaker states, consumer lag, outbox
+depth, and the agent's decision log in real time. The result is a
+working example of how an LLM can be safely placed inside an SRE
+control loop without ever becoming load-bearing.
+\end{abstract}
+
+\begin{IEEEkeywords}
+microservices, graceful degradation, distributed systems,
+AI-assisted resource allocation, Kubernetes, observability, circuit
+breaker, Prometheus, large language models, site reliability
+engineering
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Microservice architectures split an application into many small
+services that talk to each other over the network. The benefits are
+well known: teams ship independently, services scale horizontally,
+and a single bug rarely takes down everything. The downside is harder
+to see until something breaks. One slow downstream call can pin
+threads in every upstream caller. A network blip can leave two
+services with different views of the same data. A consumer that runs
+slightly slower than its producer eventually builds a queue that
+nothing can drain.
+
+The existing toolkit for this problem is mature but fragmented.
+Circuit breakers~\cite{nygard} stop a caller from hammering a sick
+service. Retries with backoff and bulkheads~\cite{fowler} contain the
+blast radius. Caches and message queues let writes succeed during a
+partial outage. Kubernetes Horizontal Pod Autoscaling~\cite{k8sdocs}
+adjusts replicas in response to CPU. Prometheus~\cite{prometheus}
+and OpenTelemetry~\cite{opentelemetry} make the underlying signals
+visible. Each piece works on its own, but stitching them together and
+deciding when to pull each lever is still a human job.
+
+This project tries to make that job easier. We wired up five FastAPI
+services behind a circuit-breaker gateway, deployed them on a
+single-node Kubernetes cluster, and put an LLM-driven control agent on
+top. Every fifteen seconds the agent looks at Prometheus, builds a
+short JSON snapshot of how the system is doing, hands it to a Groq
+Llama 3.1 model with a prompt that asks for a scaling plan, and runs
+the plan through a validator before touching anything. The agent can
+only patch replica counts on a fixed allowlist of deployments, and
+even that is gated by per-deployment cooldowns. If the model fails
+twice, a deterministic rules engine emits plans instead.
+
+The point of the project is not the algorithm. It is showing that an
+LLM can be a useful component of a real operations loop as long as
+its output is treated as a suggestion that has to pass a validator,
+not as a command. With those guardrails in place, the agent can
+react to load faster than a human and explain its reasoning, while
+never being able to do anything the cluster's RBAC has not explicitly
+allowed.
+
+\section{System Architecture}
+
+The stack splits into two Kubernetes namespaces. The \texttt{app}
+namespace holds the five backend services, three datastores
+(Postgres, Redis, Kafka via Redpanda), the React frontend, and the AI
+agent. The \texttt{monitoring} namespace holds Prometheus, Grafana,
+and an OpenTelemetry collector. Only one port is open on the host:
+3000, which serves the frontend. Everything else stays on a
+ClusterIP service and is reached through nginx running in the
+frontend pod.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\linewidth]{GCP-Service-Order.png}}
+\caption{Deployment on a single GCP VM. A kind cluster runs inside
+Docker on the VM; the app and monitoring namespaces share the cluster;
+the AI agent calls Groq's API for planning.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{API Gateway}
+
+The gateway is a FastAPI process that owns every outbound call to a
+backend service. We tried \texttt{pybreaker} but it has a
+long-standing bug in its async path, so we wrote our own breaker in
+about thirty lines on top of \texttt{asyncio.Lock}. Three consecutive
+failures move the breaker from \texttt{closed} to \texttt{open}; the
+caller then gets a fallback without the request ever reaching the
+broken service. After a cooldown the breaker enters
+\texttt{half\_open} and lets one probe through. If the probe
+succeeds the breaker closes again; if it fails the breaker re-opens.
+
+\subsection{Domain Services}
+
+There are four domain services. \texttt{user-service} handles
+profiles. \texttt{product-service} serves the catalog.
+\texttt{order-service} creates orders, writes to Postgres, and
+publishes a Kafka event. \texttt{payment-service} consumes that event
+and runs a deliberately slow processing step so that consumer lag is
+visible on the dashboard during demos. All four expose Prometheus
+metrics and emit OpenTelemetry spans.
+
+\subsection{Datastores}
+
+Postgres holds users, products, orders, payments, and the agent's
+decision log. Redis does three jobs: it stores the
+\texttt{degradation\_level} key that every service reads, it absorbs
+order events into an \texttt{orders:outbox} list when Kafka is down,
+and it holds per-deployment cooldown TTLs that prevent the agent from
+scaling the same service twice in quick succession. Kafka, running
+Redpanda for footprint reasons, carries events between the order and
+payment services.
+
+\subsection{Data flow}
+
+Figure~\ref{fig:dataflow} shows how a request moves through the
+system. The browser hits nginx on port 3000, nginx forwards it to the
+gateway, the gateway calls one or more domain services, and the
+domain services persist to Postgres or publish to Kafka. When a
+breaker is open the gateway short-circuits to Redis. When Kafka is
+down the order service spills to the same Redis instance as an
+outbox.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 5mm,
+  every node/.style={font=\scriptsize},
+  svc/.style={rectangle, draw, rounded corners=1.5pt, minimum width=14mm, minimum height=5mm, fill=blue!8, inner sep=2pt},
+  store/.style={cylinder, draw, shape border rotate=90, aspect=0.25, minimum width=12mm, minimum height=6mm, fill=orange!15, inner sep=1pt},
+  ext/.style={rectangle, draw, rounded corners=1.5pt, minimum width=14mm, minimum height=5mm, fill=red!10, inner sep=2pt},
+  ar/.style={-{Latex[length=1.5mm]}, semithick}
+]
+\node[ext] (user) {Browser};
+\node[svc, below=of user] (gw) {API Gateway};
+\node[svc, below left=of gw, xshift=4mm] (us) {user};
+\node[svc, below=of gw] (ps) {product};
+\node[svc, below right=of gw, xshift=-4mm] (os) {order};
+\node[store, right=10mm of gw] (rd) {redis};
+\node[store, below=of ps, yshift=-2mm] (pg) {postgres};
+\node[svc, right=of os] (pa) {payment};
+\node[store, below=of pa] (kf) {kafka};
+
+\draw[ar] (user) -- (gw);
+\draw[ar] (gw) -- (us);
+\draw[ar] (gw) -- (ps);
+\draw[ar] (gw) -- (os);
+\draw[ar, dashed] (gw) -- (rd) node[midway, above, font=\tiny]{fallback};
+\draw[ar] (us) -- (pg);
+\draw[ar] (ps) -- (pg);
+\draw[ar] (os) -- (pg);
+\draw[ar] (os) -- (kf);
+\draw[ar, dashed] (os.east) to[bend left=15] node[midway, above, font=\tiny]{outbox} (rd.south);
+\draw[ar] (kf) -- (pa);
+\draw[ar] (pa) -- (pg);
+\end{tikzpicture}
+\caption{Request and data flow. Solid arrows are the happy path.
+Dashed arrows are degraded paths the gateway and order service take
+when a downstream is unavailable.}
+\label{fig:dataflow}
+\end{figure}
+
+\subsection{Observability}
+
+Prometheus scrapes every service and cAdvisor on the node every
+fifteen seconds. Grafana provides dashboards for ad-hoc digging. An
+OpenTelemetry collector sits in the monitoring namespace and accepts
+OTLP spans from every backend service. We route Prometheus at the
+\texttt{/prometheus/} path through nginx so the operator only needs
+one public port.
+
+\subsection{AI Allocation Agent}
+
+The agent is a separate FastAPI process. It runs four async loops at
+the same time: a control loop on a 15-second cadence that does the
+planning and execution, a fast metrics sampler on a 2-second cadence
+that keeps Kafka lag and outbox depth fresh on the dashboard, a
+Redis-level refresher, and an HTTP API that the dashboard polls. The
+agent runs with a Kubernetes ServiceAccount whose ClusterRole only
+grants three verbs: \texttt{patch} on \texttt{deployments/scale}, and
+\texttt{get}/\texttt{list} on \texttt{deployments} and \texttt{pods}.
+That is the entirety of the agent's privilege --- even a fully
+compromised LLM cannot read a Secret or delete a workload.
+
+\subsection{Frontend and Reverse Proxy}
+
+The dashboard is a Vite-built React app served by nginx. The nginx
+config also reverse-proxies four upstream services so the browser
+only needs one origin. This is what lets the entire stack live on a
+single public port (Figure~\ref{fig:proxy}). Without the proxy the
+operator would either need to port-forward four ports or open four
+firewall holes.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=3mm,
+  every node/.style={font=\scriptsize},
+  ext/.style={rectangle, draw, rounded corners=1.5pt, minimum width=14mm, minimum height=5mm, fill=red!10},
+  edge/.style={rectangle, draw, rounded corners=1.5pt, minimum width=14mm, minimum height=5mm, fill=blue!10},
+  svc/.style={rectangle, draw, rounded corners=1.5pt, minimum width=16mm, minimum height=5mm, fill=blue!8},
+  ar/.style={-{Latex[length=1.5mm]}, semithick}
+]
+\node[ext] (b) {Browser};
+\node[edge, right=6mm of b] (n) {nginx :3000};
+\node[svc, right=8mm of n, yshift=9mm] (a) {ai-agent};
+\node[svc, right=8mm of n, yshift=3mm] (g) {api-gateway};
+\node[svc, right=8mm of n, yshift=-3mm] (p) {prometheus};
+\node[svc, right=8mm of n, yshift=-9mm] (gr) {grafana};
+\draw[ar] (b) -- (n);
+\draw[ar] (n) -- (a) node[midway, above, font=\tiny]{/agent/};
+\draw[ar] (n) -- (g) node[midway, above, font=\tiny]{/gateway/};
+\draw[ar] (n) -- (p) node[midway, below, font=\tiny]{/prom./};
+\draw[ar] (n) -- (gr) node[midway, below, font=\tiny]{/grafana/};
+\end{tikzpicture}
+\caption{Same-origin reverse proxy. Only nginx is exposed; everything
+else stays ClusterIP and is reached through a path-prefix on the
+frontend's public port.}
+\label{fig:proxy}
+\end{figure}
+
+\section{Functionalities}
+
+The platform offers four things to a user, an operator, and the
+agent.
+
+\subsection{Graceful Degradation}
+
+When a service goes down, the gateway's breaker for that service
+trips within three failures and falls back to a cached response.
+\texttt{/products} returns the last good Redis snapshot.
+\texttt{/products/\{id\}} returns the per-product cached entry.
+Authentication endpoints return a guest user object when
+\texttt{user-service} is unreachable. The order endpoint, if it can
+not publish to Kafka, appends the event to a Redis list that the
+payment service drains as soon as Kafka comes back. Customers see
+slightly stale data and a "queued" status instead of a 500.
+
+Figure~\ref{fig:breaker} shows the breaker states.
+Table~\ref{fig:levels} shows how the shared
+\texttt{degradation\_level} key changes the behavior of the rest of
+the stack.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm,
+  every node/.style={font=\scriptsize},
+  state/.style={ellipse, draw, minimum width=15mm, minimum height=7mm, thick, inner sep=1pt},
+  closed/.style={state, fill=green!15, draw=green!50!black},
+  open/.style={state, fill=red!15, draw=red!60!black},
+  half/.style={state, fill=yellow!25, draw=orange!70!black},
+  ar/.style={-{Latex[length=1.5mm]}, semithick}
+]
+\node[closed] (c) {CLOSED};
+\node[open, right=14mm of c] (o) {OPEN};
+\node[half, below=10mm of $(c)!0.5!(o)$] (h) {HALF\_OPEN};
+
+\draw[ar] (c) -- (o) node[midway, above, font=\tiny]{3 fails};
+\draw[ar] (o) -- (h) node[midway, right, font=\tiny, xshift=1pt]{cooldown};
+\draw[ar] (h.west) to[bend right=20] node[left, font=\tiny, xshift=-2pt]{ok} (c.south);
+\draw[ar] (h.east) to[bend left=20] node[right, font=\tiny, xshift=2pt]{fail} (o.south);
+\end{tikzpicture}
+\caption{Breaker state machine. The half-open probe is the cheap way
+to find out whether the downstream is alive without exposing the
+gateway to another wave of failures.}
+\label{fig:breaker}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}c X X@{}}
+\toprule
+\textbf{Lvl} & \textbf{Trigger} & \textbf{What changes} \\
+\midrule
+0 & no breakers open             & full feature set \\
+1 & 1 breaker open / p95 high    & cache fallbacks on \\
+2 & multiple breakers open       & guest checkout, queued writes \\
+3 & datastore unreachable        & read-only mode \\
+\bottomrule
+\end{tabularx}
+\caption{The four values of \texttt{degradation\_level}. Every service
+reads this key on each request and changes its behavior.}
+\label{fig:levels}
+\end{figure}
+
+\subsection{Adaptive Resource Allocation}
+
+The agent watches p95 latency, error rate, CPU, replica count, and
+Kafka lag for each service. When the numbers cross the thresholds
+encoded in the planning prompt, it scales up by one replica. When
+they fall below the scale-down thresholds, it scales back down. The
+Horizontal Pod Autoscaler runs in parallel for the gateway, so the
+agent and HPA cover different time scales: HPA reacts in tens of
+seconds based on CPU, the agent reacts in fifteen seconds based on
+application-level signals.
+
+\subsection{Real-Time Visualization}
+
+The dashboard shows one card per service with status, replica count,
+p95, error rate, and CPU. Separate panels show Kafka consumer lag,
+Redis outbox depth, and the agent's last twenty decisions with their
+reasoning text. A row of buttons at the bottom lets the operator
+kill a service, kill Kafka or Postgres, fire a load spike, or flood
+the order queue, all with one click.
+
+\subsection{Decision Audit}
+
+Every plan the agent produces is written to Postgres in a single row
+with the input snapshot, the LLM's free-text reasoning, the
+validator's verdict, and the action that was taken. The endpoint
+\texttt{GET /decisions?limit=20} returns the most recent rows as
+JSON. The dashboard reads it for the decision panel; an evaluator can
+read it to verify what the agent actually did during a scenario.
+
+\section{Personas}
+
+\subsection{Customer}
+
+The customer browses products and places orders. During a healthy
+state nothing about the experience is unusual. During a degraded
+state the customer might see a slightly stale product list, a guest
+checkout instead of a logged-in checkout, or an order confirmation
+that says ``queued'' instead of ``confirmed''. They do not see error
+pages.
+
+\subsection{Operations Engineer}
+
+The operator watches the dashboard for breaker states, lag, and
+outbox depth. When something looks wrong they have two options. They
+can use the simulator buttons to inject a fault and confirm the
+expected fallback fires, or they can read the agent's decision log
+to see what it has done in the last few minutes.
+
+\subsection{Developer}
+
+The developer uses the same dashboard plus the Prometheus UI and
+Grafana to understand how a code change affects the system under
+load. The agent's decision log is also useful here, since it gives a
+short narrative of what scaling pressure a change has produced over
+time.
+
+\subsection{The Agent as a Persona}
+
+The agent is itself an actor in the system. Treating it as a persona
+makes the boundaries clearer: it has read access to metrics, write
+access to a small allowlist of deployments, and no other capability.
+It can take an action a human operator would have taken, but only
+through the same Kubernetes API a human would have used, and only
+within the bounds the validator and the cluster's RBAC allow.
+
+\section{Technologies Used}
+
+\subsection{FastAPI (Backend Services)}
+
+Every backend service is written in FastAPI. We chose it for the
+async support and the Pydantic integration. Async matters because
+each request fans out to multiple downstreams, and a synchronous
+worker would block while waiting for any of them.
+
+\subsection{React, TypeScript, Vite (Frontend)}
+
+The dashboard is React in TypeScript, built with Vite. React Query
+handles polling --- two-second cadence for gateway and agent status,
+slightly slower for the decision log. Runtime configuration is
+injected through \texttt{window.\_\_CONFIG\_\_} so the same compiled
+bundle works on a laptop, on a GCP VM, or behind a cloud load
+balancer.
+
+\subsection{Kubernetes and kind}
+
+Kubernetes does the scheduling, service discovery, RBAC, and
+autoscaling. For local development and the single-VM GCP demo, we
+use \texttt{kind}, which runs an entire cluster inside one Docker
+container. The same manifests deploy unchanged to GKE, EKS, or DOKS.
+We chose kind over minikube because it starts faster and over k3d
+because it was the path of least resistance on Ubuntu.
+
+\subsection{Prometheus and Grafana}
+
+Prometheus scrapes everything in the cluster. The agent queries it
+through PromQL when building snapshots. Grafana is there for the
+operator who wants to draw a graph that the dashboard does not
+already show.
+
+\subsection{OpenTelemetry}
+
+Every backend service emits OTLP spans. The collector receives them
+in the monitoring namespace. Visualization is the obvious next step
+and not yet wired in --- a Jaeger or Tempo deployment would slot in
+without code changes.
+
+\subsection{Redpanda (Kafka API)}
+
+We wanted Kafka semantics without the JVM footprint. Redpanda gives
+us the same producer and consumer APIs the order and payment
+services already expect, and the entire broker fits in well under
+500 MB of resident memory.
+
+\subsection{Redis}
+
+Redis stores three different kinds of state. The
+\texttt{degradation\_level} key is a single integer 0--3 that every
+service reads. The \texttt{orders:outbox} list absorbs events when
+Kafka is unreachable. Cooldown keys with short TTLs gate the agent's
+scaling actions.
+
+\subsection{PostgreSQL}
+
+Postgres holds the durable data: users, products, orders, payments,
+and the agent's \texttt{allocation\_decisions} log.
+
+\subsection{Groq Llama 3.1}
+
+The planner uses Groq's hosted Llama 3.1 8B model through their
+OpenAI-compatible API. We tried OpenAI and Anthropic first; we
+switched to Groq for three practical reasons. The free tier needs no
+credit card, response latency is consistently below one second, and
+the existing OpenAI client library works with no code change once
+the base URL is set to Groq's endpoint.
+
+\subsection{Docker and nginx}
+
+Each service is packaged as a Docker image. The frontend image is
+the most interesting one: it runs nginx as both the static asset
+server and as the reverse proxy that lets the entire stack expose
+only one port.
+
+\section{Testing}
+
+We did not write unit tests for this project. The interesting
+behavior lives in the way services interact under failure, and a
+test that mocks the failure ends up asserting against the mock
+rather than the system. Instead we built a set of scenario scripts
+that drive the running cluster into a known state and let the
+dashboard be the assertion surface. They are reproducible, fast, and
+exercise the same code path a real demo would.
+
+\subsection{Scenario Tests (\texttt{scripts/demo/})}
+
+\texttt{01-baseline.sh} runs a small traffic burst against a healthy
+cluster. Pass means every service card is green and the agent emits
+no-ops.
+
+\texttt{02-product-down.sh} scales \texttt{product-service} to zero.
+Pass means the product breaker trips to \texttt{open} within a few
+seconds and \texttt{/products} keeps returning cached data.
+
+\texttt{03-kafka-down.sh} kills Kafka and posts fifteen orders. Pass
+means the \texttt{orders:outbox} bar climbs above zero and consumer
+lag becomes visible after Kafka recovers.
+
+\texttt{04-load-spike.sh} runs a sixty-second curl flood. Pass means
+the gateway's HPA scales up, the agent logs a scale-up decision, and
+p95 latency rises and then settles.
+
+\texttt{05-recovery.sh} restores everything. Pass means every
+breaker closes, the outbox drains, and \texttt{degradation\_level}
+returns to zero.
+
+\subsection{Utility Scripts (\texttt{scripts/dev/})}
+
+These are the cluster's smoke tests. \texttt{init-db.sh} applies the
+Postgres schema and loads seed data. \texttt{init-topics.sh} verifies
+Kafka topics are reachable. \texttt{wait-for-deps.sh} blocks until
+Postgres, Redis, and Kafka are all live. \texttt{curl-products.sh}
+exercises the gateway's happy path. \texttt{demo-consumer-lag.sh}
+runs a sustained order flood with periodic samples of consumer lag
+and outbox depth so we can confirm those metrics are wired
+end-to-end. \texttt{reset-env.sh} tears the stack down and brings it
+back up.
+
+\section{Security and Access Control}
+
+\subsection{RBAC for the AI Agent}
+
+The agent's ServiceAccount has a ClusterRole that grants only three
+verbs: \texttt{patch} on \texttt{deployments/scale}, and
+\texttt{get}/\texttt{list} on \texttt{deployments} and \texttt{pods}.
+The agent has no permission to read Secrets, mutate ConfigMaps, or
+scale anything outside the explicit
+\texttt{AI\_AGENT\_MANAGED\_DEPLOYMENTS} allowlist. Even if the LLM
+returned a plan that asked to delete the Kafka StatefulSet, the API
+server would reject it.
+
+\subsection{Plan Validation}
+
+The validator inside the agent is the second layer. It rejects any
+plan that fails the JSON schema, scales a deployment outside the
+configured replica bounds, proposes a delta larger than $\pm 1$, or
+touches a deployment that is still inside its cooldown window.
+Rejected plans become no-ops; two consecutive rejections or LLM
+errors switch the loop to the rules engine.
+
+\subsection{Secrets}
+
+The Groq API key lives in a Kubernetes Secret that is templated as
+\texttt{infra/k8s/secrets/app-secrets.example.yaml} and never
+committed. The real file is gitignored. For cloud deployments,
+secrets are created imperatively with \texttt{kubectl create secret}
+rather than through committed manifests.
+
+\section{Evaluation}
+
+We ran all five scenarios against the cluster on a 4-vCPU GCP VM and
+observed the expected outcomes in each case. The product-down
+scenario tripped the breaker in about six seconds and the cached
+fallback kept serving for the duration. The Kafka-down scenario
+showed the outbox climbing past sixty entries before recovery
+drained it. The load spike scenario triggered both the HPA and an
+agent scale-up within twenty seconds.
+
+To confirm the rules-engine fallback we removed the Groq API key for
+ten consecutive ticks. The agent logged ten validator-or-LLM
+failures, switched to rules-mode on the second consecutive failure,
+and continued producing correct scale decisions throughout. When the
+key was restored, control passed back to the LLM on the next
+successful response.
+
+\section{Limitations}
+
+We are explicit about what this project does not do well. The
+following are the constraints we hit and the trade-offs we accepted.
+
+\begin{itemize}
+\item \textbf{LLM cost at the tick rate.} The agent runs every
+fifteen seconds, which is fine on Groq's free tier but becomes a
+real line item against a paid provider. Production use would need
+rate budgeting --- either a longer base tick with event-driven
+short-circuits, or a smaller local model behind the API surface.
+
+\item \textbf{LLM latency.} Groq's responses arrive in roughly 500~ms
+to 2~s. That makes the agent reactive on the scale of a tick, not
+instantaneous. A genuine SRE response to a sudden failure still
+needs to come from the circuit breaker, which lives in the request
+path.
+
+\item \textbf{Single-node cluster.} kind runs one node. We cannot
+exercise pod eviction, node failure, or availability-zone loss.
+Everything we claim about scaling and degradation is conditional on
+the control plane staying up.
+
+\item \textbf{HPA and agent contention.} HPA and the AI agent can in
+principle fight each other on the same deployment. We avoid this by
+restricting HPA to the gateway and letting the agent manage every
+other backend service. A production deployment would need a cleaner
+contract --- either disable HPA on agent-managed services or give
+the agent veto authority over HPA decisions.
+
+\item \textbf{Conservative fallback rules.} The deterministic
+rules engine that takes over when the LLM fails is intentionally
+narrow. It uses the same thresholds encoded in the prompt, which
+are tuned for this demo workload. A different workload would
+require tuning the rules, and we have not built tooling to do that
+automatically.
+
+\item \textbf{No persistent trace storage.} OpenTelemetry spans land
+in the collector but are not forwarded to a backend. Jaeger or
+Tempo would plug in without code changes, but we have not wired
+that up.
+
+\item \textbf{Blind spots from missing instrumentation.} The agent's
+plans are only as good as what Prometheus sees. If a service is not
+instrumented for a given signal --- say, queue depth in a custom
+worker --- the agent cannot react to it. Instrumentation coverage
+becomes a hard prerequisite for trusting the agent's decisions.
+\end{itemize}
+
+\section{Conclusion}
+
+The platform combines five FastAPI services, a circuit-breaker
+gateway, a Kubernetes deployment, Prometheus and OpenTelemetry, a
+Kafka event bus, a Redis-backed outbox, and an LLM-driven control
+agent. The agent is treated as one component among many, not as the
+brain of the system. Its actions are bounded by RBAC at the cluster
+level and by a validator at the application level, and a
+deterministic rules engine takes over the moment it misbehaves.
+That layering is what makes it safe to put an LLM in the loop at
+all. The dashboard makes the entire system legible in real time, so
+an evaluator can see whether the right thing is happening without
+having to grep logs.
+
+The takeaway is small but real. LLMs are not yet trustworthy enough
+to run an operations loop on their own, but they can be a useful
+participant in a loop that is engineered to expect them to fail.
+
+\section*{Acknowledgment}
+
+We thank Prof. Rakesh Ranjan for his guidance throughout CMPE-273.
+We also thank the maintainers of FastAPI, Kubernetes, kind,
+Prometheus, Grafana, Redpanda, Redis, PostgreSQL, OpenTelemetry,
+React, and Vite --- a project of this scope is only tractable at the
+class scale because so much of the infrastructure is already
+well-built and free. Finally we thank Groq for providing free-tier
+access to their Llama 3.1 inference service.
+
+\begin{thebibliography}{00}
+
+\bibitem{nygard}
+M. Nygard, \emph{Release It! Design and Deploy Production-Ready
+Software}, 2nd ed., Pragmatic Bookshelf, 2018.
+
+\bibitem{fowler}
+M. Fowler, ``Microservices,''
+\url{https://martinfowler.com/articles/microservices.html}, 2014.
+
+\bibitem{k8sdocs}
+The Kubernetes Authors, ``Horizontal Pod Autoscaling,''
+\url{https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/},
+accessed 2026.
+
+\bibitem{prometheus}
+B. Brazil, \emph{Prometheus: Up \& Running}, O'Reilly Media, 2018.
+
+\bibitem{opentelemetry}
+OpenTelemetry Authors, ``OpenTelemetry Specification,''
+\url{https://opentelemetry.io/docs/specs/otel/}, accessed 2026.
+
+\bibitem{groq}
+Groq Inc., ``Groq API Reference,''
+\url{https://console.groq.com/docs/api-reference}, accessed 2026.
+
+\bibitem{redpanda}
+Redpanda Data, ``Redpanda Documentation,''
+\url{https://redpanda.com/}, accessed 2026.
+
+\bibitem{kind}
+The Kubernetes Authors, ``kind --- Kubernetes IN Docker,''
+\url{https://kind.sigs.k8s.io/}, accessed 2026.
+
+\end{thebibliography}
+
+\end{document}

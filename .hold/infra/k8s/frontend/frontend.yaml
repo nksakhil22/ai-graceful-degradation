@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend}
+    spec:
+      containers:
+        - name: frontend
+          image: frontend:dev
+          imagePullPolicy: Never
+          ports: [{containerPort: 3000}]
+          env:
+            # Dashboard fetches agent + gateway via same-origin proxy paths;
+            # nginx reverse-proxies to in-cluster Services. Override only if
+            # you want the browser to hit a different host.
+            - name: AI_AGENT_URL
+              value: "/agent"
+            - name: API_GATEWAY_URL
+              value: "/gateway"
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 3000}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: 3000}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: app
+spec:
+  selector: {app: frontend}
+  type: NodePort
+  ports:
+    - port: 3000
+      targetPort: 3000
+      nodePort: 30000

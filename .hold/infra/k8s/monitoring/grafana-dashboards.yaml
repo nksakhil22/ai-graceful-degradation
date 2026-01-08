@@ -1,0 +1,274 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: monitoring
+data:
+  system-overview.json: |
+    {
+      "id": null,
+      "uid": "system-overview",
+      "title": "System Overview",
+      "tags": ["graceful-degradation"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 2,
+      "refresh": "10s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Gateway degradation level",
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "targets": [{ "refId": "A", "expr": "gateway_degradation_level" }],
+          "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "orientation": "auto" },
+          "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 2 }] } }, "overrides": [] }
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "AI agent ticks / sec",
+          "gridPos": { "h": 8, "w": 9, "x": 6, "y": 0 },
+          "targets": [{ "refId": "A", "expr": "rate(ai_agent_ticks_total[5m])", "legendFormat": "ticks/s" }],
+          "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+          "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "single" } }
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Kafka consumer lag by topic",
+          "gridPos": { "h": 8, "w": 9, "x": 15, "y": 0 },
+          "targets": [{ "refId": "A", "expr": "sum(kafka_consumer_lag) by (topic)", "legendFormat": "{{topic}}" }],
+          "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
+          "options": { "legend": { "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Gateway circuit breaker state (0=closed,1=half,2=open)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "targets": [{ "refId": "A", "expr": "gateway_breaker_state", "legendFormat": "{{route}}" }],
+          "fieldConfig": { "defaults": { "min": 0, "max": 2 }, "overrides": [] },
+          "options": { "legend": { "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Gateway requests / sec (by route)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "targets": [{ "refId": "A", "expr": "sum(rate(gateway_requests_total[5m])) by (route)", "legendFormat": "{{route}}" }],
+          "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+          "options": { "legend": { "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+        }
+      ]
+    }
+  per-service-golden-signals.json: |
+    {
+      "id": null,
+      "uid": "per-service-golden-signals",
+      "title": "Per-Service Golden Signals",
+      "tags": ["golden-signals", "services"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Latency p95 (seconds)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum(rate(user_service_request_seconds_bucket[5m])) by (le))",
+              "legendFormat": "user-service"
+            },
+            {
+              "refId": "B",
+              "expr": "histogram_quantile(0.95, sum(rate(product_service_request_seconds_bucket[5m])) by (le))",
+              "legendFormat": "product-service"
+            },
+            {
+              "refId": "C",
+              "expr": "histogram_quantile(0.95, sum(rate(order_service_request_seconds_bucket[5m])) by (le))",
+              "legendFormat": "order-service"
+            },
+            {
+              "refId": "D",
+              "expr": "histogram_quantile(0.95, sum(rate(payment_service_request_seconds_bucket[5m])) by (le))",
+              "legendFormat": "payment-service"
+            },
+            {
+              "refId": "E",
+              "expr": "histogram_quantile(0.95, sum(rate(gateway_upstream_latency_seconds_bucket[5m])) by (le, route))",
+              "legendFormat": "api-gateway {{route}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "unit": "s" },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          }
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Traffic (requests/sec)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(rate(user_service_requests_total[5m]))",
+              "legendFormat": "user-service"
+            },
+            {
+              "refId": "B",
+              "expr": "sum(rate(product_service_requests_total[5m]))",
+              "legendFormat": "product-service"
+            },
+            {
+              "refId": "C",
+              "expr": "sum(rate(order_service_requests_total[5m]))",
+              "legendFormat": "order-service"
+            },
+            {
+              "refId": "D",
+              "expr": "sum(rate(payment_service_requests_total[5m]))",
+              "legendFormat": "payment-service"
+            },
+            {
+              "refId": "E",
+              "expr": "sum(rate(gateway_requests_total[5m])) by (route)",
+              "legendFormat": "api-gateway {{route}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "unit": "reqps" },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          }
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Error Rate (%)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "100 * sum(rate(user_service_requests_total{status!~\"2..\"}[5m])) / clamp_min(sum(rate(user_service_requests_total[5m])), 0.001)",
+              "legendFormat": "user-service"
+            },
+            {
+              "refId": "B",
+              "expr": "100 * sum(rate(product_service_requests_total{status!~\"2..\"}[5m])) / clamp_min(sum(rate(product_service_requests_total[5m])), 0.001)",
+              "legendFormat": "product-service"
+            },
+            {
+              "refId": "C",
+              "expr": "100 * sum(rate(order_service_requests_total{status!~\"2..\"}[5m])) / clamp_min(sum(rate(order_service_requests_total[5m])), 0.001)",
+              "legendFormat": "order-service"
+            },
+            {
+              "refId": "D",
+              "expr": "100 * sum(rate(payment_service_requests_total{status!~\"2..\"}[5m])) / clamp_min(sum(rate(payment_service_requests_total[5m])), 0.001)",
+              "legendFormat": "payment-service"
+            },
+            {
+              "refId": "E",
+              "expr": "100 * sum(rate(gateway_requests_total{status=~\"error|fallback|5..\"}[5m])) by (route) / clamp_min(sum(rate(gateway_requests_total[5m])) by (route), 0.001)",
+              "legendFormat": "api-gateway {{route}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "unit": "percent" },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          }
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Saturation - CPU vs Requested (%)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "100 * sum(rate(container_cpu_usage_seconds_total{namespace=\"app\",container!=\"POD\",pod=~\"user-service.*\"}[5m])) / clamp_min(sum(kube_pod_container_resource_requests{namespace=\"app\",resource=\"cpu\",unit=\"core\",pod=~\"user-service.*\"}), 0.001)",
+              "legendFormat": "user-service"
+            },
+            {
+              "refId": "B",
+              "expr": "100 * sum(rate(container_cpu_usage_seconds_total{namespace=\"app\",container!=\"POD\",pod=~\"product-service.*\"}[5m])) / clamp_min(sum(kube_pod_container_resource_requests{namespace=\"app\",resource=\"cpu\",unit=\"core\",pod=~\"product-service.*\"}), 0.001)",
+              "legendFormat": "product-service"
+            },
+            {
+              "refId": "C",
+              "expr": "100 * sum(rate(container_cpu_usage_seconds_total{namespace=\"app\",container!=\"POD\",pod=~\"order-service.*\"}[5m])) / clamp_min(sum(kube_pod_container_resource_requests{namespace=\"app\",resource=\"cpu\",unit=\"core\",pod=~\"order-service.*\"}), 0.001)",
+              "legendFormat": "order-service"
+            },
+            {
+              "refId": "D",
+              "expr": "100 * sum(rate(container_cpu_usage_seconds_total{namespace=\"app\",container!=\"POD\",pod=~\"payment-service.*\"}[5m])) / clamp_min(sum(kube_pod_container_resource_requests{namespace=\"app\",resource=\"cpu\",unit=\"core\",pod=~\"payment-service.*\"}), 0.001)",
+              "legendFormat": "payment-service"
+            },
+            {
+              "refId": "E",
+              "expr": "100 * sum(rate(container_cpu_usage_seconds_total{namespace=\"app\",container!=\"POD\",pod=~\"api-gateway.*\"}[5m])) / clamp_min(sum(kube_pod_container_resource_requests{namespace=\"app\",resource=\"cpu\",unit=\"core\",pod=~\"api-gateway.*\"}), 0.001)",
+              "legendFormat": "api-gateway"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "orange", "value": 70 },
+                  { "color": "red", "value": 90 }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          }
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Kafka consumer lag (by topic)",
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(kafka_consumer_lag) by (topic)",
+              "legendFormat": "{{topic}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "unit": "none" },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          }
+        }
+      ]
+    }

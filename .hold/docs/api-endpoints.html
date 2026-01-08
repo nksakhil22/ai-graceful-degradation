@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>CMPE273 — API Endpoint Reference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #1a1a2e;
+    background: #fff;
+    padding: 32px 48px;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; color: #0f3460; }
+  .subtitle { font-size: 12px; color: #555; margin-bottom: 32px; }
+  h2 {
+    font-size: 15px;
+    color: #fff;
+    background: #0f3460;
+    padding: 6px 12px;
+    border-radius: 4px;
+    margin: 32px 0 12px;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 13px;
+    color: #0f3460;
+    margin: 20px 0 6px;
+    border-bottom: 1px solid #dce3ef;
+    padding-bottom: 3px;
+    page-break-after: avoid;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 6px;
+    page-break-inside: avoid;
+  }
+  th {
+    background: #eef2f9;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 8px;
+    color: #333;
+    border: 1px solid #d0d9eb;
+  }
+  td {
+    padding: 5px 8px;
+    border: 1px solid #e0e6f0;
+    vertical-align: top;
+    font-size: 12px;
+  }
+  tr:nth-child(even) td { background: #f8fafd; }
+  .badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+  .done   { background: #d4edda; color: #155724; }
+  .wip    { background: #fff3cd; color: #856404; }
+  .none   { background: #f8d7da; color: #721c24; }
+  .method {
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: #fff;
+  }
+  .get    { background: #28a745; }
+  .post   { background: #007bff; }
+  .delete { background: #dc3545; }
+  .any    { background: #6c757d; }
+  code {
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 11px;
+    background: #f1f3f8;
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #c0392b;
+  }
+  .port {
+    font-family: monospace;
+    font-size: 11px;
+    background: #e8f0fe;
+    color: #1a73e8;
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+  .section-note {
+    font-size: 11px;
+    color: #555;
+    background: #f8f9fb;
+    border-left: 3px solid #0f3460;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    border-radius: 0 4px 4px 0;
+  }
+  .component {
+    font-size: 11px;
+    font-family: monospace;
+    background: #fff8e1;
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: #7a5000;
+  }
+  .obs-tag {
+    font-size: 10px;
+    background: #ede7f6;
+    color: #4a148c;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+  }
+  .service-tag {
+    font-size: 10px;
+    background: #e8f5e9;
+    color: #1b5e20;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+  }
+  @media print {
+    body { padding: 16px 24px; font-size: 11px; }
+    h2 { page-break-before: auto; }
+    table { page-break-inside: avoid; }
+  }
+  .toc { margin-bottom: 28px; }
+  .toc a { color: #0f3460; text-decoration: none; font-size: 12px; }
+  .toc li { margin: 2px 0; }
+  .legend { display: flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+</style>
+</head>
+<body>
+
+<h1>CMPE273 Final Project — API Endpoint Reference</h1>
+<p class="subtitle">
+  Role: Person 4 — React/TypeScript Frontend &amp; Integration Engineer &nbsp;|&nbsp;
+  Generated: 2026-05-12 &nbsp;|&nbsp;
+  Branch: CamDashboardDesignBranch
+</p>
+
+<!-- LEGEND -->
+<div class="legend">
+  <strong style="font-size:11px">Legend:</strong>
+  <div class="legend-item"><span class="badge done">Implemented</span> Backend code exists and is working</div>
+  <div class="legend-item"><span class="badge wip">In Progress</span> Frontend wiring not yet done</div>
+  <div class="legend-item"><span class="badge none">Not Integrated</span> No frontend integration at all</div>
+  <div class="legend-item"><span class="obs-tag">OBSERVABILITY</span> Comes from Prometheus/Grafana stack</div>
+  <div class="legend-item"><span class="service-tag">SERVICE</span> Comes from the application service itself</div>
+</div>
+
+<!-- TABLE OF CONTENTS -->
+<div class="toc">
+  <strong style="font-size:12px">Services</strong>
+  <ul style="list-style:none; padding-left:12px; margin-top:4px;">
+    <li><a href="#gateway">1. API Gateway</a> <span class="port">:8080</span></li>
+    <li><a href="#ai-agent">2. AI Agent</a> <span class="port">:8010</span></li>
+    <li><a href="#user">3. User Service</a> <span class="port">:8001 (direct) / via gateway</span></li>
+    <li><a href="#product">4. Product Service</a> <span class="port">:8002 (direct) / via gateway</span></li>
+    <li><a href="#order">5. Order Service</a> <span class="port">:8003 (direct) / via gateway</span></li>
+    <li><a href="#payment">6. Payment Service</a> <span class="port">:8004 (direct) / via gateway</span></li>
+    <li><a href="#observability">7. Observability Stack (Prometheus / Grafana)</a></li>
+    <li><a href="#integration">8. Frontend Integration Quick-Reference</a></li>
+  </ul>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<h2 id="gateway">1. API Gateway &nbsp;<span style="font-weight:400;font-size:12px">services/api-gateway/app/main.py &nbsp;|&nbsp; compose port :8080</span></h2>
+
+<p class="section-note">
+  The gateway is the <strong>single entry point for the frontend</strong>. All backend calls should go through it.
+  It wraps each upstream service in a circuit breaker (pybreaker) and writes the shared degradation level to Redis.
+  The two endpoints you will poll most heavily are <code>/status</code> and the proxy routes.
+</p>
+
+<h3>1.1 &nbsp;<span class="method get">GET</span> &nbsp;<code>/health/live</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>API Gateway</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — backend fully working</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Liveness probe — returns <code>{"status":"alive","service":"api-gateway"}</code>. Used by Docker/K8s to know the process is running. Never touches Redis or upstreams.</td>
+  </tr>
+  <tr><td>Frontend relevance</td><td>Not directly useful for the UI. You could use it as a cheap "is the gateway up?" heartbeat, but <code>/status</code> is more informative. No component needs this.</td></tr>
+</table>
+
+<h3>1.2 &nbsp;<span class="method get">GET</span> &nbsp;<code>/health/ready</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>API Gateway</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — pings Redis, returns 503 if unreachable</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Readiness probe — confirms Redis is reachable before declaring the gateway ready to serve traffic. Returns 200 <code>{"status":"ready"}</code> or 503 if Redis is down.</td>
+  </tr>
+  <tr><td>Frontend relevance</td><td>Not directly used by any component. Could be polled to show a "gateway offline" state in <span class="component">&lt;DegradationBanner /&gt;</span>, but <code>/status</code> already covers this.</td></tr>
+</table>
+
+<h3>1.3 &nbsp;<span class="method get">GET</span> &nbsp;<code>/metrics</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>API Gateway</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — exposes Prometheus text format</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span> (scraped by Prometheus)</td></tr>
+  <tr><td>Description</td>
+    <td>Returns Prometheus-format metrics: <code>gateway_requests_total</code>, <code>gateway_upstream_latency_seconds</code>, <code>gateway_breaker_state</code>, <code>gateway_degradation_level</code>. Prometheus scrapes this endpoint automatically.</td>
+  </tr>
+  <tr><td>Frontend relevance</td>
+    <td>Do <strong>not</strong> call this from React — Prometheus owns scraping. Query Prometheus's <code>/api/v1/query</code> instead if you need raw metric data. For the dashboard, <code>/status</code> is sufficient.</td>
+  </tr>
+</table>
+
+<h3>1.4 &nbsp;<span class="method get">GET</span> &nbsp;<code>/status</code> &nbsp;⭐ PRIMARY POLLING ENDPOINT</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>API Gateway</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge wip">In Progress</span> — backend fully implemented; <strong>frontend not yet wired</strong> (currently using hardcoded mock data)</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>
+      Aggregates the state of all four circuit breakers and the global degradation level from Redis.
+      Returns: <code>degradation_level</code> (0–3), <code>breakers</code> (per-service state + failure count), <code>fallbacks_active</code> (list of services currently serving fallbacks).
+      This is the single most important endpoint for the dashboard.
+    </td>
+  </tr>
+  <tr><td>Sample response</td>
+    <td><pre style="font-size:10px; background:#f8f9fb; padding:6px; border-radius:3px;">{
+  "degradation_level": 1,
+  "breakers": {
+    "users":    {"state": "closed",   "failures": 0},
+    "products": {"state": "open",     "failures": 5},
+    "orders":   {"state": "half_open","failures": 2},
+    "payments": {"state": "closed",   "failures": 0}
+  },
+  "fallbacks_active": ["products"]
+}</pre></td>
+  </tr>
+  <tr><td>Frontend components</td>
+    <td>
+      <span class="component">&lt;DegradationBanner /&gt;</span> — use <code>degradation_level</code> for level + label<br/>
+      <span class="component">&lt;ServiceHealthGrid /&gt;</span> — use <code>breakers[service].state</code> + <code>failures</code> for each card<br/>
+      <span class="component">&lt;ServiceCard /&gt;</span> — <code>fallback</code> field when service is in <code>fallbacks_active</code>
+    </td>
+  </tr>
+  <tr><td>Integration notes</td>
+    <td>Poll every <strong>5 seconds</strong> using React Query (<code>refetchInterval: 5000</code>). Base URL in compose: <code>http://localhost:8080/status</code>. This replaces the entire <code>getServicesData()</code> and <code>getSparklineData()</code> mock functions in <code>App.tsx</code>.</td>
+  </tr>
+</table>
+
+<h3>1.5 &nbsp;<span class="method any">ANY</span> &nbsp;<code>/{prefix}/{path}</code> — Proxy Routes</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>API Gateway (proxies to: users, products, orders, payments)</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — circuit-breaker-wrapped proxy with fallbacks</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>
+      A catch-all proxy: any path starting with <code>/users/</code>, <code>/products/</code>, <code>/orders/</code>, or <code>/payments/</code> is forwarded to the respective upstream service.
+      On circuit breaker open, returns a pre-defined fallback response from <code>fallbacks.py</code>.
+      Supports GET, POST, PUT, DELETE, PATCH.
+    </td>
+  </tr>
+  <tr><td>Frontend relevance</td>
+    <td>
+      All frontend API calls for business data should go through these routes. Examples:
+      <code>GET /products</code>, <code>POST /orders</code>, <code>GET /users/{id}</code>.
+      The response header <code>x-degraded: cache</code> or <code>x-degraded: static</code> indicates fallback mode — you can use this to show a degraded-data indicator in the UI.
+    </td>
+  </tr>
+</table>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<h2 id="ai-agent">2. AI Agent &nbsp;<span style="font-weight:400;font-size:12px">services/ai-agent/app/main.py &nbsp;|&nbsp; compose port :8010</span></h2>
+
+<p class="section-note">
+  The AI agent runs a background control loop every 15 seconds. It queries Prometheus for metrics, calls the Claude LLM for a scaling plan, validates the plan, and executes it.
+  All decision history is persisted to the <code>allocation_decisions</code> Postgres table.
+  The frontend should call the AI Agent directly (not via the gateway) since it is a separate service.
+</p>
+
+<h3>2.1 &nbsp;<span class="method get">GET</span> &nbsp;<code>/health/live</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>AI Agent</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td><td>Basic process liveness check. Returns <code>{"status":"alive","service":"ai-agent"}</code>. Does not check K8s or Redis state.</td></tr>
+  <tr><td>Frontend relevance</td><td>Not needed by any UI component directly.</td></tr>
+</table>
+
+<h3>2.2 &nbsp;<span class="method get">GET</span> &nbsp;<code>/health/ready</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>AI Agent</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td><td>Returns K8s and Redis connection status. If K8s client is unavailable (e.g., running in compose without a cluster), <code>k8s: false</code> is returned but the service still runs in degraded mode.</td></tr>
+  <tr><td>Frontend relevance</td><td>Could be used to show an "AI Agent offline" indicator in <span class="component">&lt;AIAgentPanel /&gt;</span>, but <code>/status</code> is more complete.</td></tr>
+</table>
+
+<h3>2.3 &nbsp;<span class="method get">GET</span> &nbsp;<code>/</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>AI Agent</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td><td>Identity endpoint. Returns service name, target namespace, and LLM provider name (e.g., <code>"claude-sonnet"</code>). Useful for debugging which model is active.</td></tr>
+  <tr><td>Frontend relevance</td><td>Low priority. Could populate a tooltip or version badge in <span class="component">&lt;AIAgentPanel /&gt;</span> showing which LLM model is in use.</td></tr>
+</table>
+
+<h3>2.4 &nbsp;<span class="method get">GET</span> &nbsp;<code>/decisions?limit=N</code> &nbsp;⭐ KEY FRONTEND ENDPOINT</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>AI Agent</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge wip">In Progress</span> — backend fully implemented (reads from Postgres <code>allocation_decisions</code> table); <strong>frontend DecisionLog is rendering hardcoded mock data</strong></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>
+      Returns the N most-recent AI agent decisions from Postgres, sorted newest-first.
+      Each record includes: <code>id</code>, <code>ts</code> (ISO timestamp), <code>snapshot</code> (system metrics at decision time), <code>plan</code> (scale actions + reasoning), <code>degradation_level</code>, <code>executed</code> (bool), <code>outcome</code> (string).
+      Default limit is 20, max is 200.
+    </td>
+  </tr>
+  <tr><td>Sample response</td>
+    <td><pre style="font-size:10px; background:#f8f9fb; padding:6px; border-radius:3px;">{
+  "count": 2,
+  "decisions": [
+    {
+      "id": "uuid",
+      "ts": "2026-05-12T10:00:00Z",
+      "snapshot": { ... },
+      "plan": {
+        "degradation_level": 1,
+        "scale": [{"deployment":"product-service","replicas":3}],
+        "reasoning": "p95 latency breached...",
+        "cooldown_seconds": 60
+      },
+      "degradation_level": "1",
+      "executed": true,
+      "outcome": "applied"
+    }
+  ]
+}</pre></td>
+  </tr>
+  <tr><td>Frontend components</td>
+    <td>
+      <span class="component">&lt;AIAgentPanel /&gt;</span> → <code>DecisionLog</code> sub-component.<br/>
+      Map <code>decision.plan.reasoning</code> → <code>Decision.reasoning</code>, <code>decision.plan.scale</code> → <code>Decision.actions</code>, <code>decision.outcome</code> → <code>Decision.outcome</code>.
+    </td>
+  </tr>
+  <tr><td>Integration notes</td>
+    <td>
+      Poll every <strong>15 seconds</strong> (matches the agent's control loop interval). URL: <code>http://localhost:8010/decisions?limit=20</code>.
+      Note: in the current <code>Decision</code> TypeScript interface, <code>outcome</code> is typed as <code>'success' | 'rejected' | 'partial'</code> but the backend returns strings like <code>"applied"</code>, <code>"partial-failure"</code>, <code>"noop"</code> — you'll need an adapter mapping.
+    </td>
+  </tr>
+</table>
+
+<h3>2.5 &nbsp;<span class="method get">GET</span> &nbsp;<code>/metrics</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>AI Agent</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span> (scraped by Prometheus)</td></tr>
+  <tr><td>Description</td><td>Prometheus metrics: agent ticks, LLM latency histogram, validator rejections, LLM failures, action outcomes. Scraped by Prometheus — do not call from React.</td></tr>
+  <tr><td>Frontend relevance</td><td>Not for direct frontend use. Query via Prometheus <code>/api/v1/query</code> if you need metric charts.</td></tr>
+</table>
+
+<h3>2.6 &nbsp;<span class="method post">POST</span> &nbsp;<code>/sim/scale/{deployment}?replicas=N</code> &nbsp;⭐ FAILURE SIMULATOR</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>AI Agent</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge wip">In Progress</span> — backend fully implemented; <strong>frontend <code>FailureSimulator</code> calls local state handlers only, not this endpoint</strong></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>
+      Directly scales a managed K8s deployment — bypasses cooldowns. Accepts <code>replicas=0</code> to simulate a full service crash (which trips the circuit breaker in the gateway).
+      Only functional when a real K8s cluster is available; returns 503 in Docker Compose mode.
+    </td>
+  </tr>
+  <tr><td>Example calls</td>
+    <td>
+      Kill product-service: <code>POST /sim/scale/product-service?replicas=0</code><br/>
+      Restore: <code>POST /sim/scale/product-service?replicas=2</code>
+    </td>
+  </tr>
+  <tr><td>Frontend components</td>
+    <td>
+      <span class="component">&lt;FailureSimulator /&gt;</span> — the "Kill Service" and "Restore All" buttons should call this endpoint.
+      Currently <code>handleKillService</code> and <code>handleRestoreAll</code> in <code>App.tsx</code> only update local state; they need to fire real API calls here.
+    </td>
+  </tr>
+  <tr><td>Integration notes</td>
+    <td>
+      Only works in K8s mode. In compose mode, gracefully catch the 503 and keep the local demo-mode state as a fallback so the demo still looks good.
+      URL: <code>http://localhost:8010/sim/scale/{deployment}?replicas=N</code>.
+    </td>
+  </tr>
+</table>
+
+<h3>2.7 &nbsp;<span class="method get">GET</span> &nbsp;<code>/status</code> &nbsp;⭐ KEY FRONTEND ENDPOINT</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>AI Agent</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge wip">In Progress</span> — backend fully implemented; <strong>frontend not yet wired</strong></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>
+      Returns a complete snapshot of the agent's internal state: total iterations (tick count), LLM vs. rules decision counters, last plan and reasoning, last system snapshot, current cooldown timers per deployment, last LLM latency, and Redis/K8s connectivity.
+    </td>
+  </tr>
+  <tr><td>Sample response fields</td>
+    <td><pre style="font-size:10px; background:#f8f9fb; padding:6px; border-radius:3px;">{
+  "iterations": 142,
+  "last_plan_source": "llm",
+  "last_llm_latency_seconds": 1.23,
+  "last_plan": {
+    "degradation_level": 0,
+    "scale": [],
+    "reasoning": "All systems nominal...",
+    "cooldown_seconds": 60
+  },
+  "cooldowns": {"product-service": 37},
+  "counters": {"plan_llm": 138, "plan_rules": 4, "validator_rejections": 1}
+}</pre></td>
+  </tr>
+  <tr><td>Frontend components</td>
+    <td>
+      <span class="component">&lt;AIAgentPanel /&gt;</span> → <code>CurrentPlanCard</code>: tick number, source (llm/rules), reasoning, next-tick countdown, cooldowns.<br/>
+      <span class="component">&lt;AIAgentPanel /&gt;</span> → <code>ActionQueue</code>: <code>last_plan.scale</code> actions.
+    </td>
+  </tr>
+  <tr><td>Integration notes</td>
+    <td>
+      Poll every <strong>5–15 seconds</strong>. The <code>cooldowns</code> field is a dict of deployment name → seconds remaining. Use <code>iterations</code> as the tick counter. The existing <code>AIPlan</code> TypeScript interface maps well: <code>source</code>, <code>reasoning</code> from <code>last_plan.reasoning</code>, <code>tick</code> from <code>iterations</code>.
+      URL: <code>http://localhost:8010/status</code>.
+    </td>
+  </tr>
+</table>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<h2 id="user">3. User Service &nbsp;<span style="font-weight:400;font-size:12px">services/user-service/app/main.py &nbsp;|&nbsp; compose port :8001 (direct) or via gateway at /users/…</span></h2>
+
+<p class="section-note">
+  Always call through the gateway (<code>http://localhost:8080/users/…</code>) so circuit breaking and fallbacks apply. Direct port access is for debugging only.
+</p>
+
+<h3>3.1 &nbsp;<span class="method get">GET</span> &nbsp;<code>/users/{user_id}</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>User Service</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — cache-aside (Redis → Postgres → 503)</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Fetches a user by ID. Checks Redis cache first, then Postgres. On DB failure, re-tries the cache. Returns <code>x-degraded: cache</code> header when serving stale data. Returns 404 if not found in either store.</td>
+  </tr>
+  <tr><td>Frontend relevance</td><td>Not needed by the current dashboard components. Could be used in a future user detail panel. Low priority for integration.</td></tr>
+</table>
+
+<h3>3.2 &nbsp;<span class="method post">POST</span> &nbsp;<code>/users/{user_id}</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>User Service</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — degradation-aware (refuses writes at level ≥2)</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Creates a user. Body: <code>{"name": "string"}</code>. Checks Redis for the system degradation level — if ≥2, returns 503 "writes disabled" to protect upstream resources. Otherwise writes to Postgres and caches in Redis.</td>
+  </tr>
+  <tr><td>Frontend relevance</td><td>Could be called from a "Simulate User Load" button in <span class="component">&lt;FailureSimulator /&gt;</span> to demonstrate degradation-level write-shedding.</td></tr>
+</table>
+
+<h3>3.3 &nbsp;<span class="method get">GET</span> &nbsp;<code>/health/live</code> &nbsp;/&nbsp; <code>/health/ready</code> &nbsp;/&nbsp; <code>/metrics</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td><td>Standard probes + Prometheus metrics. <code>/metrics</code> is mounted as an ASGI sub-app and exposes <code>user_service_requests_total</code> and <code>user_service_request_seconds</code>. Scraped by Prometheus automatically.</td></tr>
+  <tr><td>Frontend relevance</td><td>Not for direct frontend use.</td></tr>
+</table>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<h2 id="product">4. Product Service &nbsp;<span style="font-weight:400;font-size:12px">services/product-service/app/main.py &nbsp;|&nbsp; compose port :8002 (direct) or via gateway at /products/…</span></h2>
+
+<h3>4.1 &nbsp;<span class="method get">GET</span> &nbsp;<code>/products</code> &nbsp;(optional query: <code>?q=search</code>)</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>Product Service</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — three-tier fallback: Postgres → Redis → static hardcoded list</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Lists all products (with optional search via <code>?q=</code>). Falls back to Redis cache on DB failure, then to a hardcoded static list of 2 products. Response header <code>x-degraded: cache</code> or <code>x-degraded: static</code> indicates degraded mode.</td>
+  </tr>
+  <tr><td>Frontend relevance</td>
+    <td>
+      Good candidate for a "Generate Load" demo in <span class="component">&lt;FailureSimulator /&gt;</span>.
+      The <code>x-degraded</code> response header maps directly to the <code>fallback</code> field on <code>ServiceMetrics</code> in <span class="component">&lt;ServiceCard /&gt;</span>.
+    </td>
+  </tr>
+</table>
+
+<h3>4.2 &nbsp;<span class="method get">GET</span> &nbsp;<code>/products/{product_id}</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>Product Service</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — same three-tier fallback as list</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Fetches a single product. Falls back to Redis cache then static emergency data. Returns 404 if not found in any tier.</td>
+  </tr>
+  <tr><td>Frontend relevance</td><td>Same as <code>/products</code> above. Low dashboard priority but useful for demo scenarios.</td></tr>
+</table>
+
+<h3>4.3 &nbsp;<span class="method get">GET</span> &nbsp;<code>/health/live</code> &nbsp;/&nbsp; <code>/health/ready</code> &nbsp;/&nbsp; <code>/metrics</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td><td>Standard probes + Prometheus metrics (<code>product_service_requests_total</code>, <code>product_service_request_seconds</code>). Scraped by Prometheus.</td></tr>
+  <tr><td>Frontend relevance</td><td>Not for direct frontend use.</td></tr>
+</table>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<h2 id="order">5. Order Service &nbsp;<span style="font-weight:400;font-size:12px">services/order-service/app/main.py &nbsp;|&nbsp; compose port :8003 (direct) or via gateway at /orders/…</span></h2>
+
+<h3>5.1 &nbsp;<span class="method post">POST</span> &nbsp;<code>/orders</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>Order Service</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — degradation-aware with outbox/emergency-queue pattern</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>
+      Creates an order. Body: <code>{"user_id": "...", "items": [{"product_id":"...","qty":1}]}</code>.
+      Behavior adapts to degradation level: level 0–1 = DB + Kafka; level 2 = DB + Redis outbox (Kafka bypassed); level 3 = Redis emergency queue only (Postgres bypassed).
+      Response includes <code>x-degraded</code> header indicating which path was taken.
+    </td>
+  </tr>
+  <tr><td>Frontend relevance</td>
+    <td>
+      Ideal for the <span class="component">&lt;FailureSimulator /&gt;</span> "Generate Load" button — fire repeated POSTs and watch the circuit breaker trip.
+      The <span class="component">&lt;KafkaQueueStrip /&gt;</span> should reflect the outbox queue depth which grows when this endpoint routes to Redis outbox.
+    </td>
+  </tr>
+</table>
+
+<h3>5.2 &nbsp;<span class="method get">GET</span> &nbsp;<code>/orders/{order_id}</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>Order Service</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Retrieves a single order by UUID from Postgres. Returns 404 if not found. Returns 503 on DB failure. Used to confirm an order was persisted after creation.</td>
+  </tr>
+  <tr><td>Frontend relevance</td><td>Low priority for the dashboard. Useful for a demo "confirm order" flow.</td></tr>
+</table>
+
+<h3>5.3 &nbsp;Health + Metrics endpoints</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Description</td><td>Readiness checks Postgres + Kafka. Metrics: <code>order_service_requests_total</code>, <code>order_service_request_seconds</code>.</td></tr>
+  <tr><td>Frontend relevance</td><td>Not for direct frontend use.</td></tr>
+</table>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<h2 id="payment">6. Payment Service &nbsp;<span style="font-weight:400;font-size:12px">services/payment-service/app/main.py &nbsp;|&nbsp; compose port :8004 (direct) or via gateway at /payments/…</span></h2>
+
+<h3>6.1 &nbsp;<span class="method get">GET</span> &nbsp;<code>/payments/{payment_id}</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>Payment Service</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Retrieves a payment record from Postgres. Payments are primarily created by the Kafka consumer (which processes order events). Payment IDs follow the pattern <code>pay:{order_id}</code>.</td>
+  </tr>
+  <tr><td>Frontend relevance</td><td>Low priority for the dashboard. Could be used in a demo "check payment status" flow.</td></tr>
+</table>
+
+<h3>6.2 &nbsp;<span class="method post">POST</span> &nbsp;<code>/payments</code></h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>Payment Service</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — manual trigger for testing; primary path is Kafka consumer</td></tr>
+  <tr><td>Source</td><td><span class="service-tag">SERVICE</span></td></tr>
+  <tr><td>Description</td>
+    <td>Manually authorizes a payment (80% authorized, 20% declined by random chance). Body: <code>{"order_id":"...","amount":10.0}</code>. This is a test/demo convenience endpoint — in production, payments are triggered by the Kafka order-events consumer running in the background.</td>
+  </tr>
+  <tr><td>Frontend relevance</td>
+    <td>Could be wired to a "Trigger Payment" button in <span class="component">&lt;FailureSimulator /&gt;</span> to demonstrate the payment authorization counter metric in Grafana.</td>
+  </tr>
+</table>
+
+<h3>6.3 &nbsp;Health + Metrics endpoints</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span></td></tr>
+  <tr><td>Description</td><td>Readiness checks Postgres + Kafka consumer state. Metrics: <code>payment_service_requests_total</code>, <code>payment_service_request_seconds</code>, <code>payment_authorizations_total</code> (labeled by status), <code>kafka_consumer_lag</code>.</td></tr>
+  <tr><td>Frontend relevance</td><td>Not for direct frontend use. <code>kafka_consumer_lag</code> is the metric behind the <span class="component">&lt;KafkaQueueStrip /&gt;</span> — query via Prometheus.</td></tr>
+</table>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<h2 id="observability">7. Observability Stack &nbsp;<span style="font-weight:400;font-size:12px">infra/k8s/monitoring/ &nbsp;|&nbsp; K8s only (not in docker-compose)</span></h2>
+
+<p class="section-note">
+  <strong>Important:</strong> Prometheus and Grafana are only deployed in the K8s setup (via Helm, see <code>scripts/k8s/install-monitoring-helm.sh</code>).
+  They are <em>not</em> in the docker-compose stack. In compose mode, each service exposes its own <code>/metrics</code> endpoint but nothing scrapes them.
+  For the demo, you have two options: (a) query the service <code>/status</code> endpoints directly (no Prometheus needed),
+  or (b) add Prometheus + Grafana to the docker-compose file.
+</p>
+
+<h3>7.1 &nbsp;Prometheus &nbsp;<code>GET /api/v1/query?query=…</code> &nbsp;(K8s: monitoring namespace, port 9090)</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>Prometheus</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> (K8s only) — scrape config in <code>infra/k8s/monitoring/prometheus-config.yaml</code></td></tr>
+  <tr><td>Source</td><td><span class="obs-tag">OBSERVABILITY</span></td></tr>
+  <tr><td>Description</td>
+    <td>
+      Standard Prometheus HTTP API. Scrapes all pods in the <code>app</code> namespace that have the annotation <code>prometheus.io/scrape: "true"</code>.
+      Key PromQL queries for the dashboard:
+      <br/>• CPU: <code>rate(container_cpu_usage_seconds_total[1m])</code>
+      <br/>• Latency p95: <code>histogram_quantile(0.95, rate(gateway_upstream_latency_seconds_bucket[5m]))</code>
+      <br/>• Error rate: <code>rate(gateway_requests_total{status=~"5.."}[1m])</code>
+      <br/>• Breaker state: <code>gateway_breaker_state</code>
+      <br/>• Kafka lag: <code>kafka_consumer_lag</code>
+    </td>
+  </tr>
+  <tr><td>Frontend relevance</td>
+    <td>
+      If you need sparkline/historical charts in <span class="component">&lt;ServiceCard /&gt;</span> or <span class="component">&lt;KafkaQueueStrip /&gt;</span>, query Prometheus's <code>/api/v1/query_range</code>.
+      However, for the compose-based demo, the <code>/status</code> endpoints give you enough for real-time data without Prometheus.
+      Only invest in Prometheus queries if running in K8s.
+    </td>
+  </tr>
+</table>
+
+<h3>7.2 &nbsp;Grafana &nbsp;(K8s: monitoring namespace, Helm-managed)</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>Grafana</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — dashboards defined in <code>infra/k8s/monitoring/grafana-dashboards.yaml</code></td></tr>
+  <tr><td>Source</td><td><span class="obs-tag">OBSERVABILITY</span></td></tr>
+  <tr><td>Description</td><td>Pre-built Grafana dashboards for the project. Dashboards are provisioned via ConfigMaps. Not a data source for the React app — it is a standalone UI for operators. Config in <code>infra/k8s/monitoring/helm-values.yaml</code>.</td></tr>
+  <tr><td>Frontend relevance</td><td>Not for React integration. The React dashboard <em>replaces</em> Grafana for end-user presentation. You may embed a Grafana iframe as a stretch goal.</td></tr>
+</table>
+
+<h3>7.3 &nbsp;OpenTelemetry Collector &nbsp;(K8s: monitoring namespace)</h3>
+<table>
+  <tr><th width="22%">Field</th><th>Detail</th></tr>
+  <tr><td>Service</td><td>OTel Collector</td></tr>
+  <tr><td>Implementation status</td><td><span class="badge done">Implemented</span> — config in <code>infra/k8s/monitoring/otel-config.yaml</code></td></tr>
+  <tr><td>Source</td><td><span class="obs-tag">OBSERVABILITY</span></td></tr>
+  <tr><td>Description</td><td>Collects and routes traces/metrics from services to Prometheus. Not a data source for the React frontend.</td></tr>
+  <tr><td>Frontend relevance</td><td>None — purely infrastructure plumbing.</td></tr>
+</table>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<h2 id="integration">8. Frontend Integration Quick-Reference</h2>
+
+<p class="section-note">
+  All frontend data is currently <strong>hardcoded mock data in App.tsx</strong>. Nothing calls any real API.
+  The table below maps each existing component to the endpoints it should be wired to.
+</p>
+
+<table>
+  <tr>
+    <th width="28%">Component</th>
+    <th width="35%">Endpoint(s) to wire</th>
+    <th width="15%">Poll interval</th>
+    <th>What to replace</th>
+  </tr>
+  <tr>
+    <td><span class="component">&lt;DegradationBanner /&gt;</span></td>
+    <td><code>GET http://localhost:8080/status</code></td>
+    <td>5 s</td>
+    <td><code>degradationLevel</code> state + <code>getBannerDescription()</code> + <code>getSparklineData()</code></td>
+  </tr>
+  <tr>
+    <td><span class="component">&lt;ServiceHealthGrid /&gt;</span> + <span class="component">&lt;ServiceCard /&gt;</span></td>
+    <td><code>GET http://localhost:8080/status</code> (breakers) + <code>GET http://localhost:8010/status</code> (agent state)</td>
+    <td>5 s</td>
+    <td><code>getServicesData()</code> — map breakers to ServiceMetrics; replicas from AI agent <code>last_snapshot</code></td>
+  </tr>
+  <tr>
+    <td><span class="component">&lt;AIAgentPanel /&gt;</span> (CurrentPlanCard + ActionQueue)</td>
+    <td><code>GET http://localhost:8010/status</code></td>
+    <td>5–15 s</td>
+    <td><code>getAIPlan()</code> — map <code>last_plan</code>, <code>iterations</code>, <code>cooldowns</code>, <code>last_plan_source</code></td>
+  </tr>
+  <tr>
+    <td><span class="component">&lt;AIAgentPanel /&gt;</span> (DecisionLog)</td>
+    <td><code>GET http://localhost:8010/decisions?limit=20</code></td>
+    <td>15 s</td>
+    <td><code>getDecisions()</code> — adapt <code>outcome</code> string mapping (see §2.4 notes)</td>
+  </tr>
+  <tr>
+    <td><span class="component">&lt;KafkaQueueStrip /&gt;</span></td>
+    <td>Prometheus <code>/api/v1/query?query=kafka_consumer_lag</code> (K8s only)</td>
+    <td>15 s</td>
+    <td><code>getQueueMetrics()</code> — for compose demo, keep mock or derive from order-service latency spike</td>
+  </tr>
+  <tr>
+    <td><span class="component">&lt;FailureSimulator /&gt;</span></td>
+    <td><code>POST http://localhost:8010/sim/scale/{deployment}?replicas=N</code></td>
+    <td>On click</td>
+    <td><code>handleKillService()</code> and <code>handleRestoreAll()</code> — fire real API, fall back to demo-mode state on 503</td>
+  </tr>
+</table>
+
+<br/>
+<h3>Recommended Implementation Order</h3>
+<ol style="padding-left:18px; font-size:12px; line-height:2;">
+  <li>Set up React Query (<code>@tanstack/react-query</code>) with a base client pointing to <code>http://localhost:8080</code> and <code>http://localhost:8010</code>.</li>
+  <li>Wire <code>GET /status</code> (gateway) → <code>&lt;DegradationBanner /&gt;</code> first — quick win, single endpoint, visible immediately.</li>
+  <li>Wire <code>GET /status</code> (AI agent) → <code>&lt;AIAgentPanel /&gt;</code> plan + cooldowns.</li>
+  <li>Wire <code>GET /decisions</code> (AI agent) → <code>&lt;AIAgentPanel /&gt;</code> DecisionLog (add outcome adapter).</li>
+  <li>Wire gateway breaker data into <code>&lt;ServiceHealthGrid /&gt;</code> — combine with AI agent snapshot for replica counts.</li>
+  <li>Wire <code>POST /sim/scale</code> to <code>&lt;FailureSimulator /&gt;</code>, with graceful fallback to demo-mode in compose.</li>
+  <li>Add Prometheus queries for sparklines/Kafka lag (K8s milestone only).</li>
+</ol>
+
+<br/>
+<h3>TypeScript Adapter Notes</h3>
+<ul style="padding-left:18px; font-size:12px; line-height:2;">
+  <li>AI agent <code>outcome</code> values: <code>"applied"</code> → <code>"success"</code>, <code>"partial-failure"</code> → <code>"partial"</code>, <code>"noop"</code> → <code>"success"</code>, rejected by validator → <code>"rejected"</code>.</li>
+  <li>Gateway <code>breakers[service].state</code> is a plain string (<code>"closed"</code> / <code>"half_open"</code> / <code>"open"</code>) — this matches the existing <code>ServiceCard</code> <code>breaker.state</code> type.</li>
+  <li>AI agent <code>cooldowns</code> is <code>{"product-service": 37}</code> (seconds remaining) — map to the <code>cooldowns.scale</code> field in <code>AIAgentPanelProps</code>.</li>
+  <li>Consider running <code>npx openapi-typescript-codegen --input http://localhost:8080/openapi.json --output src/api/generated --client axios</code> for auto-generated typed clients (as specified in your role description).</li>
+</ul>
+
+<br/><br/>
+<hr style="border:none;border-top:1px solid #dce3ef; margin:16px 0"/>
+<p style="font-size:10px; color:#888; text-align:center;">
+  CMPE273 Final Project · Person 4 Frontend Integration Reference · Generated 2026-05-12
+</p>
+
+</body>
+</html>

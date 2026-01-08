@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: app
+data:
+  ENVIRONMENT: "k8s"
+  LOG_LEVEL: "info"
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "appdb"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  USER_SERVICE_URL: "http://user-service:8000"
+  PRODUCT_SERVICE_URL: "http://product-service:8000"
+  ORDER_SERVICE_URL: "http://order-service:8000"
+  PAYMENT_SERVICE_URL: "http://payment-service:8000"
+  AI_AGENT_SCALE_INTERVAL_SECONDS: "15"
+  AI_AGENT_TARGET_NAMESPACE: "app"
+  AI_AGENT_MANAGED_DEPLOYMENTS: "user-service,product-service,order-service,payment-service"
+  # Provider config. Defaults below point at Groq's OpenAI-compatible API
+  # (free tier, no card). Put your Groq key in the `app-secrets` Secret as
+  # OPENAI_API_KEY and the agent will plan against llama-3.1-8b-instant.
+  # Override AI_AGENT_LLM_PROVIDER to "anthropic" / "local" / "rules" instead.
+  AI_AGENT_LLM_PROVIDER: "openai"
+  AI_AGENT_OPENAI_BASE_URL: "https://api.groq.com/openai/v1"
+  AI_AGENT_OPENAI_MODEL: "llama-3.1-8b-instant"
+  # Includes /prometheus because Prometheus is configured with
+  # --web.external-url=/prometheus/ to support being served at that sub-path
+  # via the frontend's nginx reverse proxy. In Prometheus 2.x external-url
+  # implicitly route-prefixes everything, so in-cluster API access also
+  # needs the prefix.
+  PROMETHEUS_URL: "http://prometheus.monitoring.svc.cluster.local:9090/prometheus"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.monitoring.svc.cluster.local:4317"

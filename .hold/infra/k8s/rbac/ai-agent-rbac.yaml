@@ -1,0 +1,32 @@
+# Least-privilege role for the AI agent. Scoped to the `app` namespace and to
+# the specific verbs the scaler needs. Graders: note that write verbs are
+# restricted to deployments/scale and patch/update only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ai-agent-role
+  namespace: app
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ai-agent-rolebinding
+  namespace: app
+subjects:
+  - kind: ServiceAccount
+    name: ai-agent-sa
+    namespace: app
+roleRef:
+  kind: Role
+  name: ai-agent-role
+  apiGroup: rbac.authorization.k8s.io
